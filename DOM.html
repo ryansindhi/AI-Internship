@@ -1,0 +1,2366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DUNGEONS OF MALAKOR - Retro Action RPG</title>
+    <!-- TailWind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            margin: 0;
+            padding: 0;
+            image-rendering: pixelated;
+        }
+        body, html {
+            width: 100%;
+            height: 100%;
+            background-color: #050508;
+            overflow: hidden;
+            font-family: 'Press Start 2P', monospace;
+            color: #fff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        /* CRT Scanline and Screen Effects */
+        .crt::after {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.2) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.04), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.04));
+            z-index: 20;
+            background-size: 100% 4px, 6px 100%;
+            pointer-events: none;
+        }
+        .crt::before {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: radial-gradient(circle, rgba(255,255,255,0.05) 0%, rgba(0,0,0,0) 80%);
+            z-index: 21;
+            pointer-events: none;
+        }
+
+        #cabinet-frame {
+            background: linear-gradient(135deg, #151522 0%, #0c0c16 100%);
+            border: 12px solid #2a2a3e;
+            border-radius: 12px;
+            box-shadow: 0 0 50px rgba(0, 0, 0, 0.9), inset 0 0 20px rgba(255, 255, 255, 0.05);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transform-origin: center center;
+            transition: transform 0.1s ease-out;
+        }
+
+        #game-container {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            background: #0f0f18;
+            border: 6px solid #1a1a26;
+            border-radius: 4px;
+            box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.8);
+            overflow: hidden;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(8, 8, 12, 0.95);
+            z-index: 10;
+            padding: 40px;
+            text-align: center;
+        }
+
+        .hidden { display: none !important; }
+
+        h1.neon-title {
+            font-size: 28px;
+            color: #ff3e3e;
+            text-shadow: 0 0 5px #ff3e3e, 0 0 15px #ff3e3e, 3px 3px 0px #000;
+            margin-bottom: 10px;
+            animation: flicker 2s infinite alternate;
+        }
+
+        @keyframes flicker {
+            0%, 19%, 21%, 23%, 25%, 54%, 56%, 100% {
+                text-shadow: 0 0 4px #ff3e3e, 0 0 10px #ff3e3e, 3px 3px 0px #000;
+            }
+            20%, 24%, 55% {
+                text-shadow: none;
+                color: #551111;
+            }
+        }
+
+        .btn {
+            background: #2b2b3a;
+            border: 4px solid #fff;
+            padding: 12px 24px;
+            color: #fff;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 11px;
+            cursor: pointer;
+            margin: 10px;
+            box-shadow: 4px 4px 0px #111;
+            transition: all 0.1s ease;
+        }
+        .btn:hover {
+            background: #3f3f56;
+            border-color: #ffcc00;
+            transform: translate(-1px, -1px);
+            box-shadow: 5px 5px 0px #111;
+        }
+        .btn:active {
+            transform: translate(3px, 3px);
+            box-shadow: 1px 1px 0px #111;
+        }
+
+        .char-container {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            width: 100%;
+            max-height: 380px;
+            overflow-y: auto;
+            margin-bottom: 15px;
+            padding: 10px;
+        }
+        /* Custom retro scrollbar */
+        .char-container::-webkit-scrollbar {
+            width: 8px;
+        }
+        .char-container::-webkit-scrollbar-track {
+            background: #11111a;
+        }
+        .char-container::-webkit-scrollbar-thumb {
+            background: #34495e;
+            border: 2px solid #11111a;
+        }
+
+        .char-card {
+            background: #141420;
+            border: 3px solid #3e3e56;
+            padding: 12px;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.2s ease;
+        }
+        .char-card:hover, .char-card.selected {
+            border-color: #f1c40f;
+            background: #1f1f33;
+            box-shadow: 0 0 10px rgba(241, 196, 15, 0.4);
+        }
+        .char-card h3 { font-size: 10px; margin-bottom: 6px; color: #f1c40f; text-shadow: 1px 1px #000; }
+        .char-card p { font-size: 7px; line-height: 1.5; color: #bdc3c7; text-align: left; }
+
+        #dialogue-box {
+            position: absolute;
+            bottom: 20px;
+            left: 5%;
+            width: 90%;
+            background: rgba(14, 14, 22, 0.95);
+            border: 4px solid #3498db;
+            padding: 12px;
+            z-index: 5;
+            display: flex;
+            align-items: center;
+            box-shadow: 0 5px 25px rgba(0,0,0,0.8), inset 0 0 10px rgba(52, 152, 219, 0.3);
+            border-radius: 4px;
+        }
+        #dialogue-portrait {
+            width: 48px;
+            height: 48px;
+            background: #2a2a3e;
+            border: 3px solid #fff;
+            margin-right: 15px;
+            flex-shrink: 0;
+            position: relative;
+        }
+        #dialogue-portrait::before {
+            content: ''; position: absolute; top: 12px; left: 10px; width: 6px; height: 6px; background: #000;
+            box-shadow: 16px 0 #000;
+        }
+        #dialogue-portrait::after {
+            content: ''; position: absolute; bottom: 10px; left: 14px; width: 14px; height: 4px; background: #000;
+        }
+        #dialogue-text {
+            font-size: 8px;
+            line-height: 1.6;
+            color: #fff;
+            text-align: left;
+            word-break: break-word;
+            white-space: pre-wrap;
+            width: 100%;
+        }
+        #dialogue-options {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        #mobile-controls {
+            position: absolute;
+            bottom: 15px;
+            left: 0;
+            width: 100%;
+            height: 140px;
+            display: none;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 30px;
+            z-index: 4;
+            pointer-events: none;
+        }
+        .dpad {
+            display: grid;
+            grid-template-columns: repeat(3, 44px);
+            grid-template-rows: repeat(3, 44px);
+            gap: 4px;
+            pointer-events: auto;
+        }
+        .dbtn {
+            background: rgba(44, 62, 80, 0.6);
+            border: 3px solid rgba(255,255,255,0.6);
+            border-radius: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 14px;
+            color: white;
+            cursor: pointer;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.4);
+        }
+        .dbtn:active {
+            background: rgba(255, 255, 255, 0.4);
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.4);
+        }
+        #btn-up { grid-column: 2; grid-row: 1; }
+        #btn-left { grid-column: 1; grid-row: 2; }
+        #btn-right { grid-column: 3; grid-row: 2; }
+        #btn-down { grid-column: 2; grid-row: 3; }
+        #action-container { pointer-events: auto; }
+        .action-btn {
+            width: 76px;
+            height: 76px;
+            background: rgba(231, 76, 60, 0.6);
+            border: 4px solid rgba(255, 255, 255, 0.7);
+            border-radius: 50%;
+            color: white;
+            font-size: 9px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 5px 0 rgba(0,0,0,0.4);
+            cursor: pointer;
+        }
+        .action-btn:active {
+            background: rgba(231, 76, 60, 0.9);
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.4);
+        }
+        
+        /* Show mobile controls only on touch devices */
+        @media (pointer: coarse) {
+            #mobile-controls { display: flex; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="cabinet-frame">
+        <!-- Arcade Marquee Header -->
+        <div class="w-full flex justify-between items-center px-4 py-1 mb-2 bg-[#0c0c16] border-4 border-[#3e3e56] rounded shadow-md">
+            <span class="text-[7px] text-[#ff00ff] animate-pulse"><i class="fa-solid fa-circle"></i> INSERT COIN</span>
+            <span class="text-[8px] text-[#00ffff] tracking-widest font-bold">ARCADE CABINET EDITION</span>
+            <span class="text-[7px] text-[#f1c40f]"><i class="fa-solid fa-gamepad"></i> 1 PLAYER</span>
+        </div>
+
+        <div id="game-container" class="crt">
+            <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+            <!-- Main Menu Screen -->
+            <div id="main-menu" class="screen">
+                <h1 id="menu-title" class="neon-title select-none cursor-pointer" onclick="unlockCreator()">DUNGEONS<br>OF<br>MALAKOR</h1>
+                <p class="text-[9px] text-[#7f8c8d] tracking-wider mb-2">A RETRO 8-BIT ACTION ADVENTURE IN MATH & MONSTERS</p>
+                <p id="secret-notice" class="text-[#ff00ff] text-[8px] mb-6 invisible">[ SECRET CLASS "THE CREATOR" UNLOCKED! ]</p>
+                
+                <button class="btn" onclick="showScreen('char-select')"><i class="fa-solid fa-play mr-2"></i>START GAME</button>
+                <div class="mt-8 text-[7px] text-[#555] leading-relaxed">
+                    CONTROLS: WASD to Move • SPACE to Attack / Lock Target • ENTER or E to Interact<br>
+                    DEVELOPED BY DEEPMIND TEAM
+                </div>
+            </div>
+
+            <!-- Character Selection Screen -->
+            <div id="char-select" class="screen hidden">
+                <h2 class="text-[13px] text-[#f1c40f] mb-4 tracking-widest"><i class="fa-solid fa-user-shield mr-2"></i>SELECT YOUR HERO</h2>
+                <div class="char-container">
+                    <div class="char-card selected" onclick="selectClass(this, 'fighter')">
+                        <h3>FIGHTER</h3>
+                        <p>• HP: 150 | Speed: 3.5<br>• Damage: 26 (Melee Greatsword)<br>• Base: Crescent slash<br>• Dual: Forward & backward slashes</p>
+                    </div>
+                    <div class="char-card" onclick="selectClass(this, 'ranger')">
+                        <h3>RANGER</h3>
+                        <p>• HP: 100 | Speed: 5.2<br>• Damage: 14 (Ranged Bow)<br>• Base: Linear piercing arrow<br>• Dual: Parallel arrows</p>
+                    </div>
+                    <div class="char-card" onclick="selectClass(this, 'wizard')">
+                        <h3>WIZARD</h3>
+                        <p>• HP: 85 | Speed: 3.8<br>• Damage: 32 (Arcane Wand)<br>• Base: Homing star orb<br>• Dual: Twin homing star orbs</p>
+                    </div>
+                    <div class="char-card" onclick="selectClass(this, 'artificer')">
+                        <h3>ARTIFICER</h3>
+                        <p>• HP: 110 | Speed: 4.0<br>• Damage: 20 (Electro Cannon)<br>• Base: Electrical chain orb<br>• Dual: Twin electrical orbs</p>
+                    </div>
+                    <div class="char-card" onclick="selectClass(this, 'barbarian')">
+                        <h3>BARBARIAN</h3>
+                        <p>• HP: 180 | Speed: 4.2<br>• Damage: 24 (Battleaxe)<br>• Mechanic: Momentum Sprint<br>• Sprinting 4s grants 3s Invulnerability</p>
+                    </div>
+                    <div class="char-card" onclick="selectClass(this, 'darkwizard')">
+                        <h3>DARK WIZARD</h3>
+                        <p>• HP: 90 | Speed: 3.6<br>• Damage: 0 (Necromancy)<br>• Base: Summons Red Demons (Max 3)<br>• 13% chance for 100HP Super Demon</p>
+                    </div>
+                    <div id="creator-card" class="char-card hidden col-span-3 border-[#ff00ff] bg-[#23122c]" onclick="selectClass(this, 'creator')">
+                        <h3 class="text-[#ff00ff] text-center text-[11px]"><i class="fa-solid fa-wand-magic-sparkles mr-2"></i>THE CREATOR</h3>
+                        <p class="text-[#e1b4f7] text-center mt-1">• HP: 160 | Speed: 4.5 | DMG: 5 • Minigun Spray with randomized dispersion! Dual: Twin miniguns.</p>
+                    </div>
+                </div>
+                <div class="flex justify-center mt-2">
+                    <button class="btn border-[#7f8c8d]" onclick="showScreen('main-menu')"><i class="fa-solid fa-arrow-left mr-2"></i>BACK</button>
+                    <button class="btn" onclick="startGame()"><i class="fa-solid fa-dungeon mr-2"></i>ENTER DUNGEON</button>
+                </div>
+            </div>
+
+            <!-- Game Over Screen -->
+            <div id="game-over" class="screen hidden">
+                <h1 class="text-[32px] text-[#ff3e3e] tracking-widest font-black mb-4 animate-pulse"><i class="fa-solid fa-skull mr-3"></i>YOU DIED</h1>
+                <p id="fail-reason" class="text-[10px] text-[#bdc3c7] mb-8 font-mono">Your spreadsheet balance sheets did not compute.</p>
+                <div class="bg-[#11111c] border-2 border-[#ff3e3e] p-4 rounded text-left mb-6 w-96 leading-loose text-[9px]">
+                    <p class="text-[#ff3e3e] mb-2 font-bold"><i class="fa-solid fa-chart-line mr-2"></i>RUN SUMMARY:</p>
+                    <p id="over-slain">Total Slain: 0</p>
+                    <p id="over-xp">Experience: 0 XP</p>
+                    <p id="over-gold">Gold Collected: $0</p>
+                </div>
+                <button class="btn" onclick="restartToMenu()"><i class="fa-solid fa-rotate-left mr-2"></i>RETURN TO CABINET MENU</button>
+            </div>
+
+            <!-- Victory Screen -->
+            <div id="victory-screen" class="screen hidden">
+                <h1 id="victory-title" class="text-[24px] text-[#2ecc71] tracking-widest font-black mb-4"><i class="fa-solid fa-trophy mr-3"></i>VICTORY!</h1>
+                <div id="stat-summary" class="bg-[#11111c] border-2 border-[#2ecc71] p-6 rounded text-left mb-6 max-w-xl leading-loose text-[9px] font-mono">
+                    <!-- Dynamic details injection -->
+                </div>
+                <button class="btn border-[#2ecc71]" onclick="restartToMenu()"><i class="fa-solid fa-house mr-2"></i>MAIN MENU</button>
+            </div>
+
+            <!-- Interactive Dialogue Box -->
+            <div id="dialogue-box" class="hidden" onclick="onDialogueBoxClick()">
+                <div id="dialogue-portrait"></div>
+                <div class="flex-grow flex flex-col items-start min-w-0 w-full">
+                    <div id="dialogue-text">Greg from Accounting: Loading simulation logs...</div>
+                    <div id="dialogue-options" class="hidden"></div>
+                </div>
+            </div>
+
+            <!-- On Screen Mobile D-Pad & Attack Button -->
+            <div id="mobile-controls">
+                <div class="dpad">
+                    <div class="dbtn" id="btn-up"><i class="fa-solid fa-caret-up"></i></div>
+                    <div class="dbtn" id="btn-left"><i class="fa-solid fa-caret-left"></i></div>
+                    <div class="dbtn" id="btn-down"><i class="fa-solid fa-caret-down"></i></div>
+                    <div class="dbtn" id="btn-right"><i class="fa-solid fa-caret-right"></i></div>
+                </div>
+
+                <div id="action-container">
+                    <div class="action-btn" id="btn-attack">ATTACK</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cabinet Coin/Indicator Box -->
+        <div class="w-full flex justify-between items-center px-4 py-2 mt-2 bg-[#0c0c16] border-4 border-[#3e3e56] rounded shadow-md text-[8px] text-[#7f8c8d]">
+            <span>COIN DOOR: INJECTED</span>
+            <div class="flex gap-2">
+                <span class="text-[#ff00ff]"><i class="fa-solid fa-microchip"></i> COMPILING: GEMINI AI</span>
+                <span class="text-[#00ffff]"><i class="fa-solid fa-code"></i> HTML5/VANILLA JS</span>
+            </div>
+            <span>VOLUME: STABLE</span>
+        </div>
+    </div>
+
+    <script>
+        // --- SYNTHESIZED PROCEDURAL AUDIO SYSTEM ---
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+            }
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            }
+            play(type) {
+                this.init();
+                if (!this.ctx) return;
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+                const now = this.ctx.currentTime;
+                
+                switch(type) {
+                    case 'slash': {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'sawtooth';
+                        osc.frequency.setValueAtTime(400, now);
+                        osc.frequency.exponentialRampToValueAtTime(80, now + 0.15);
+                        gain.gain.setValueAtTime(0.08, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.15);
+                        break;
+                    }
+                    case 'shoot': {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(600, now);
+                        osc.frequency.exponentialRampToValueAtTime(150, now + 0.12);
+                        gain.gain.setValueAtTime(0.06, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.12);
+                        break;
+                    }
+                    case 'shoot_fast': {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'square';
+                        osc.frequency.setValueAtTime(900, now);
+                        osc.frequency.exponentialRampToValueAtTime(300, now + 0.05);
+                        gain.gain.setValueAtTime(0.03, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.05);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.05);
+                        break;
+                    }
+                    case 'hit': {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(130, now);
+                        gain.gain.setValueAtTime(0.12, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.08);
+                        break;
+                    }
+                    case 'hit_player': {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'sawtooth';
+                        osc.frequency.setValueAtTime(120, now);
+                        osc.frequency.linearRampToValueAtTime(60, now + 0.2);
+                        gain.gain.setValueAtTime(0.15, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.2);
+                        break;
+                    }
+                    case 'chain': {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(900, now);
+                        osc.frequency.linearRampToValueAtTime(1800, now + 0.07);
+                        gain.gain.setValueAtTime(0.04, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.07);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.07);
+                        break;
+                    }
+                    case 'teleport': {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(160, now);
+                        osc.frequency.exponentialRampToValueAtTime(1400, now + 0.2);
+                        gain.gain.setValueAtTime(0.08, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.2);
+                        break;
+                    }
+                    case 'upgrade': {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'square';
+                        gain.gain.setValueAtTime(0.05, now);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        const notes = [261.63, 329.63, 392.00, 523.25];
+                        notes.forEach((freq, idx) => {
+                            osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+                        });
+                        gain.gain.setValueAtTime(0.05, now + 0.24);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                        osc.start(now);
+                        osc.stop(now + 0.35);
+                        break;
+                    }
+                    case 'click': {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(880, now);
+                        gain.gain.setValueAtTime(0.02, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.03);
+                        break;
+                    }
+                    case 'victory': {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'triangle';
+                        gain.gain.setValueAtTime(0.08, now);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        const notes = [523.25, 659.25, 783.99, 1046.50];
+                        notes.forEach((freq, idx) => {
+                            osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+                        });
+                        gain.gain.setValueAtTime(0.08, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+                        osc.start(now);
+                        osc.stop(now + 0.6);
+                        break;
+                    }
+                    case 'defeat': {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'triangle';
+                        gain.gain.setValueAtTime(0.08, now);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        const notes = [392.00, 349.23, 311.13, 261.63];
+                        notes.forEach((freq, idx) => {
+                            osc.frequency.setValueAtTime(freq, now + idx * 0.16);
+                        });
+                        gain.gain.setValueAtTime(0.08, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
+                        osc.start(now);
+                        osc.stop(now + 0.7);
+                        break;
+                    }
+                    case 'invulnerable': {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(300, now);
+                        osc.frequency.exponentialRampToValueAtTime(900, now + 0.15);
+                        gain.gain.setValueAtTime(0.06, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.15);
+                        break;
+                    }
+                }
+            }
+        }
+        const sfx = new SoundFX();
+
+        // --- GAME SYSTEM SETUP ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Statistics Variables
+        let statsEnemiesKilled = 0;
+        let statsXP = 0;
+
+        let player = null;
+        let playerClass = 'fighter';
+        let currentFloor = 0; 
+        let currentRoom = 1;  
+        let enemies = [];
+        let projectiles = [];
+        let items = [];
+        let particles = [];
+        let damageTexts = [];
+        let minions = [];
+        let lightningChains = [];
+        let screenShake = 0;
+        let gameLoopId = null;
+        let exitDoorOpen = false;
+
+        let hasSecretDoor = false;
+        let inMerchantRoom = false;
+
+        let hasOrbDoor = false;
+        let inOrbRoom = false;
+        let orbTalking = false;
+        let orbPulse = 0;
+        
+        let hasBossKey = false;
+        let gregRescued = false;
+        let cagePulse = 0;
+
+        // Endgames State Machine
+        let malakorDefeated = false;
+        let gregHostileState = 0; // 0=Safe, 1=Form 1 (40 HP), 2=God Form (1000 HP), 3=Dead
+        let gregX = 400, gregY = 300;
+        let gregHP = 40;
+        let gregMaxHP = 40;
+        let gregShootTimer = 0;
+        let inVoidArena = false;
+        let bubblePulse = 0;
+
+        let merchantTalking = false;
+        let merchantConvoStep = 0;
+        const merchantDialogues = [
+            "Rogue Merchant: Ah, a mortal brave enough to wander into the dark maps... Looking for something extra to guarantee survival?",
+            "Rogue Merchant: I have access to forbidden modifications. Choose a system upgrade or an elemental weapon infusion below!"
+        ];
+
+        let dialogueCallback = null;
+        let tutorialStep = 0;
+        const gregDialogues = [
+            "Greg from Accounting: Oh, perfect timing! I'm Greg. Welcome to onboarding. Use WASD/D-Pad to move around, and SPACE/ATTACK to hit things. Go ahead, take a walk!",
+            "Greg from Accounting: Splendid tracking metrics! Notice how your weapon locks on to targets automatically? Now smash this target dummy to test your damage scaling output!",
+            "Greg from Accounting: Incredible efficiency! You're ready for the real dungeons. I'll head back down to finish up Q3 spreadsheets. Watch out for Malakor!"
+        ];
+
+        const keys = { w: false, a: false, s: false, d: false, ' ': false };
+        
+        // Touch events for Mobile Controls
+        function setupTouchButton(id, keyStr) {
+            const btn = document.getElementById(id);
+            if (!btn) return;
+            btn.addEventListener('touchstart', (e) => { 
+                e.preventDefault(); 
+                sfx.init();
+                keys[keyStr] = true; 
+            });
+            btn.addEventListener('touchend', (e) => { 
+                e.preventDefault(); 
+                keys[keyStr] = false; 
+            });
+        }
+        setupTouchButton('btn-up', 'w');
+        setupTouchButton('btn-left', 'a');
+        setupTouchButton('btn-down', 's');
+        setupTouchButton('btn-right', 'd');
+        setupTouchButton('btn-attack', ' ');
+
+        window.addEventListener('keydown', (e) => {
+            sfx.init();
+            if (e.key === ' ') {
+                e.preventDefault(); 
+                if (inMerchantRoom && merchantTalking && merchantConvoStep < 2) {
+                    advanceMerchantDialogue();
+                    return;
+                }
+            }
+            if (e.key.toLowerCase() === 'e' || e.key === 'Enter') {
+                if (malakorDefeated && gregHostileState === 0 && Math.hypot(player.x - gregX, player.y - gregY) < 60) {
+                    triggerPeacefulEnding();
+                }
+            }
+            const k = e.key.toLowerCase();
+            if(k in keys) keys[k] = true;
+        });
+        window.addEventListener('keyup', (e) => {
+            if (e.key === ' ') e.preventDefault();
+            const k = e.key.toLowerCase();
+            if(k in keys) keys[k] = false;
+        });
+
+        // Cabinet Scaling for Responsiveness
+        function resizeCabinet() {
+            const wrapper = document.getElementById('cabinet-frame');
+            const windowWidth = window.innerWidth;
+            const windowHeight = window.innerHeight;
+            
+            // Dimensions of our unscaled cabinet wrapper box
+            const cabinetWidth = 860;
+            const cabinetHeight = 720;
+            
+            const scaleX = windowWidth / cabinetWidth;
+            const scaleY = windowHeight / cabinetHeight;
+            const scale = Math.min(scaleX, scaleY, 1.2); // allow slight upscaling, but cap to prevent blurriness
+            
+            wrapper.style.transform = `scale(${scale})`;
+        }
+        window.addEventListener('resize', resizeCabinet);
+        window.addEventListener('load', resizeCabinet);
+
+        function showScreen(id) {
+            sfx.play('click');
+            document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+            const target = document.getElementById(id);
+            if (target) target.classList.remove('hidden');
+        }
+
+        function unlockCreator() {
+            sfx.play('upgrade');
+            document.getElementById('creator-card').classList.remove('hidden');
+            const title = document.getElementById('menu-title');
+            title.style.color = '#ff00ff';
+            title.style.textShadow = '0 0 10px #ff00ff, 0 0 20px #ff00ff, 3px 3px #000';
+            document.getElementById('secret-notice').classList.remove('invisible');
+            
+            // Pop purple particles at title
+            for (let i = 0; i < 40; i++) {
+                particles.push({
+                    x: 400 + (Math.random() - 0.5) * 300,
+                    y: 150 + (Math.random() - 0.5) * 80,
+                    vx: (Math.random() - 0.5) * 5,
+                    vy: (Math.random() - 0.5) * 5,
+                    life: 30 + Math.random() * 20,
+                    color: '#ff00ff',
+                    size: 3
+                });
+            }
+        }
+
+        function selectClass(element, className) {
+            sfx.play('click');
+            playerClass = className;
+            document.querySelectorAll('.char-card').forEach(c => c.classList.remove('selected'));
+            element.classList.add('selected');
+        }
+
+        // --- ARTISTIC GRAPHIC PATH RENDERING ---
+        function drawGregSprite(ctx, x, y) {
+            if (gregHostileState === 3) return; 
+            ctx.save();
+            
+            // Shadow
+            ctx.fillStyle = 'rgba(0,0,0,0.3)';
+            ctx.beginPath(); ctx.ellipse(x, y + 14, 12, 5, 0, 0, Math.PI*2); ctx.fill();
+
+            // Legs
+            ctx.fillStyle = '#2c3e50';
+            ctx.fillRect(x - 6, y + 6, 4, 8);
+            ctx.fillRect(x + 2, y + 6, 4, 8);
+            
+            // Shirt/Torso
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(x - 9, y - 8, 18, 14);
+            
+            // Red Tie
+            ctx.fillStyle = '#e74c3c'; 
+            ctx.fillRect(x - 2, y - 5, 4, 10);
+            
+            // Head
+            ctx.fillStyle = '#ffdbac';
+            ctx.fillRect(x - 7, y - 20, 14, 12);
+            
+            // Hair
+            ctx.fillStyle = gregHostileState > 0 ? '#4a1111' : '#4a2711';
+            ctx.fillRect(x - 9, y - 23, 18, 5);
+            
+            // Glasses
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(x - 5, y - 15, 4, 3);
+            ctx.fillRect(x + 1, y - 15, 4, 3);
+            ctx.fillRect(x - 1, y - 14, 2, 1);
+            
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(x - 4, y - 14, 2, 1);
+            ctx.fillRect(x + 2, y - 14, 2, 1);
+
+            // Aura / Void glitch outline
+            if (gregHostileState === 2) {
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = '#00ffff';
+                ctx.strokeStyle = '#00ffff';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(x - 12, y - 25, 24, 40);
+                
+                // Pulsing binary text around him
+                if (Math.random() < 0.15) {
+                    ctx.fillStyle = '#00ffff';
+                    ctx.font = '6px "Press Start 2P"';
+                    ctx.fillText(Math.random() < 0.5 ? "0" : "1", x + (Math.random() - 0.5)*40, y + (Math.random() - 0.5)*40);
+                }
+            }
+            ctx.restore();
+        }
+
+        function drawMerchantSprite(ctx, x, y) {
+            ctx.save();
+            // Shadow
+            ctx.fillStyle = 'rgba(0,0,0,0.3)';
+            ctx.beginPath(); ctx.ellipse(x, y + 16, 24, 6, 0, 0, Math.PI*2); ctx.fill();
+
+            // Table
+            ctx.fillStyle = '#5d4037'; ctx.fillRect(x - 28, y + 4, 56, 12);
+            ctx.fillStyle = '#3e2723'; ctx.fillRect(x - 28, y + 16, 6, 12); ctx.fillRect(x + 22, y + 16, 6, 12);
+            
+            // Robe
+            ctx.fillStyle = '#311b92'; ctx.fillRect(x - 12, y - 16, 24, 20);
+            
+            // Hood & Shadow Mask
+            ctx.fillStyle = '#1a237e'; ctx.fillRect(x - 9, y - 28, 18, 12);
+            ctx.fillStyle = '#0a0b12'; ctx.fillRect(x - 6, y - 24, 12, 8);
+            
+            // Glowing eyes in the dark hood
+            ctx.fillStyle = '#00ffff'; 
+            ctx.shadowBlur = 8; ctx.shadowColor = '#00ffff'; 
+            ctx.fillRect(x - 4, y - 22, 2, 2);
+            ctx.fillRect(x + 2, y - 22, 2, 2);
+
+            // Display potion bottles on table
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#e74c3c'; ctx.fillRect(x - 18, y - 2, 4, 6); // red potion
+            ctx.fillStyle = '#3498db'; ctx.fillRect(x + 14, y - 2, 4, 6); // blue potion
+            ctx.fillStyle = '#f1c40f'; ctx.fillRect(x - 2, y - 2, 5, 6); // gold coin display
+            ctx.restore();
+        }
+
+        // Draws Malakor with full detail paths
+        function drawMalakorSprite(ctx, x, y, type) {
+            ctx.save();
+            let isStage2 = (type === 'malakor_2');
+            
+            // Giant shadow
+            ctx.fillStyle = 'rgba(0,0,0,0.4)';
+            ctx.beginPath(); ctx.ellipse(x, y + 36, 40, 10, 0, 0, Math.PI*2); ctx.fill();
+
+            if (isStage2) {
+                ctx.shadowBlur = 25; ctx.shadowColor = '#ff003c';
+                ctx.fillStyle = 'rgba(231, 76, 60, 0.12)';
+                ctx.beginPath(); ctx.arc(x, y, 65 + Math.sin(Date.now()/100)*5, 0, Math.PI*2); ctx.fill();
+            }
+
+            // Shoulder plates
+            ctx.fillStyle = isStage2 ? '#7f0000' : '#1e1e24';
+            ctx.fillRect(x - 40, y - 10, 20, 30); 
+            ctx.fillRect(x + 20, y - 10, 20, 30);
+            
+            // Main Body Armor
+            ctx.fillStyle = isStage2 ? '#990000' : '#2c2c35'; 
+            ctx.fillRect(x - 24, y - 20, 48, 50);
+            
+            // Spikes on armor shoulders
+            ctx.fillStyle = '#7f8c8d';
+            ctx.beginPath();
+            ctx.moveTo(x - 38, y - 10); ctx.lineTo(x - 30, y - 26); ctx.lineTo(x - 22, y - 10); ctx.fill();
+            ctx.moveTo(x + 22, y - 10); ctx.lineTo(x + 30, y - 26); ctx.lineTo(x + 38, y - 10); ctx.fill();
+
+            // Glowing chest core
+            ctx.fillStyle = isStage2 ? '#ff6666' : '#e65100'; 
+            ctx.shadowBlur = isStage2 ? 15 : 6;
+            ctx.shadowColor = isStage2 ? '#ff0000' : '#ff7700';
+            ctx.fillRect(x - 12, y - 4, 24, 16);
+            ctx.fillStyle = '#ffffff'; 
+            ctx.fillRect(x - 4, y + 2, 8, 4);
+            
+            // Head / Helmet
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = isStage2 ? '#5a0000' : '#111116'; 
+            ctx.fillRect(x - 15, y - 40, 30, 20);
+            
+            // Horns
+            ctx.fillStyle = isStage2 ? '#ff4d4d' : '#bdc3c7';
+            ctx.fillRect(x - 22, y - 50, 7, 14); 
+            ctx.fillRect(x - 29, y - 56, 8, 7);
+            ctx.fillRect(x + 15, y - 50, 7, 14); 
+            ctx.fillRect(x + 21, y - 56, 8, 7);
+            
+            // Visor glow eyes
+            ctx.fillStyle = isStage2 ? '#ffffff' : '#ff1e1e';
+            ctx.shadowBlur = 10; ctx.shadowColor = '#ff0000';
+            ctx.fillRect(x - 10, y - 32, 7, 4); 
+            ctx.fillRect(x + 3, y - 32, 7, 4);
+            
+            ctx.restore();
+        }
+
+        // --- TORCH EFFECT ---
+        class Torch {
+            constructor(x, y) { this.x = x; this.y = y; }
+            update() {
+                if (Math.random() < 0.15) {
+                    particles.push({
+                        x: this.x,
+                        y: this.y - 12,
+                        vx: (Math.random() - 0.5) * 0.8,
+                        vy: -Math.random() * 1.2 - 0.4,
+                        life: 25 + Math.random() * 15,
+                        color: Math.random() < 0.6 ? '#e67e22' : '#f1c40f',
+                        size: 3
+                    });
+                }
+            }
+            draw() {
+                ctx.save();
+                // Wood holder
+                ctx.fillStyle = '#795548'; ctx.fillRect(this.x - 3, this.y, 6, 14);
+                // Gold bracket
+                ctx.fillStyle = '#f1c40f'; ctx.fillRect(this.x - 5, this.y - 4, 10, 4);
+                // Coal base
+                ctx.fillStyle = '#333'; ctx.fillRect(this.x - 4, this.y - 10, 8, 6);
+                ctx.restore();
+            }
+        }
+        let torches = [];
+
+        // --- ENTITY CLASSES ---
+        class Player {
+            constructor(charClass) {
+                this.x = 400; this.y = 450; this.radius = 15;
+                this.class = charClass; this.coins = 0; this.weaponLevel = 1;
+                this.legendaryDebuff = false; this.dualWield = false;
+                this.shootCooldown = 0; this.facing = { x: 0, y: -1 };
+                this.activeElementalDebuff = null; // 'BURN' or 'FREEZE'
+                this.lastDirection = ''; this.sprintTicks = 0;
+                this.invulnTimer = 0;
+                this.maxSprintNeeded = 210; // ~3.5 seconds
+
+                if (charClass === 'fighter') { this.hp = 150; this.maxHp = 150; this.speed = 3.5; this.damage = 26; }
+                else if (charClass === 'ranger') { this.hp = 100; this.maxHp = 100; this.speed = 5.2; this.damage = 14; }
+                else if (charClass === 'wizard') { this.hp = 85; this.maxHp = 85; this.speed = 3.8; this.damage = 32; }
+                else if (charClass === 'artificer') { this.hp = 110; this.maxHp = 110; this.speed = 4.0; this.damage = 20; }
+                else if (charClass === 'barbarian') { this.hp = 180; this.maxHp = 180; this.speed = 4.2; this.damage = 24; }
+                else if (charClass === 'darkwizard') { this.hp = 90; this.maxHp = 90; this.speed = 3.6; this.damage = 0; }
+                else if (charClass === 'creator') { this.hp = 160; this.maxHp = 160; this.speed = 4.5; this.damage = 5; }
+            }
+
+            update() {
+                let dx = 0; let dy = 0;
+                if (keys.w) dy -= 1; if (keys.s) dy += 1;
+                if (keys.a) dx -= 1; if (keys.d) dx += 1;
+
+                let currentDir = '';
+                if (dx > 0) currentDir = 'R'; else if (dx < 0) currentDir = 'L';
+                if (dy > 0) currentDir += 'D'; else if (dy < 0) currentDir += 'U';
+
+                // Barbarian Momentum sprint detection
+                if (this.class === 'barbarian') {
+                    if (currentDir !== '' && currentDir === this.lastDirection) {
+                        this.sprintTicks++;
+                        if (this.sprintTicks >= this.maxSprintNeeded && this.invulnTimer <= 0) {
+                            this.invulnTimer = 180; // 3 seconds
+                            this.sprintTicks = 0;
+                            sfx.play('invulnerable');
+                            damageTexts.push({ x: this.x, y: this.y - 30, text: "INVULNERABLE!", life: 60, color: '#f1c40f' });
+                        }
+                    } else { 
+                        if (currentDir !== '') {
+                            this.sprintTicks = 0;
+                            this.lastDirection = currentDir;
+                        }
+                    }
+                }
+
+                if (this.invulnTimer > 0) this.invulnTimer--;
+
+                if (dx !== 0 || dy !== 0) {
+                    const len = Math.sqrt(dx*dx + dy*dy);
+                    dx /= len; dy /= len;
+                    this.x += dx * this.speed;
+                    this.y += dy * this.speed;
+                    this.facing = { x: dx, y: dy };
+                    
+                    // Spawn particles behind moving player
+                    if(Math.random() < 0.25) {
+                        let col = this.invulnTimer > 0 ? '#f1c40f' : '#34495e';
+                        spawnParticle(this.x, this.y + 8, col, 3);
+                    }
+                } else {
+                    if (this.class === 'barbarian') this.sprintTicks = 0;
+                }
+
+                // Check boundaries matching room layouts
+                let leftBound = (inMerchantRoom || hasSecretDoor) ? 20 : 40;
+                let rightBound = (inOrbRoom || hasOrbDoor) ? 780 : 760;
+                let topBound = (exitDoorOpen && this.x >= 350 && this.x <= 450) ? 55 : 80;
+
+                this.x = Math.max(leftBound, Math.min(rightBound, this.x));
+                this.y = Math.max(topBound, Math.min(540, this.y));
+
+                if (this.shootCooldown > 0) this.shootCooldown--;
+                if (keys[' '] && this.shootCooldown === 0 && !inMerchantRoom && !inOrbRoom) this.attack();
+            }
+
+            attack() {
+                // Class attack speeds
+                if (this.class === 'creator') this.shootCooldown = 4;
+                else if (this.class === 'artificer') this.shootCooldown = 26;
+                else if (this.class === 'darkwizard') this.shootCooldown = 32;
+                else if (this.class === 'ranger') this.shootCooldown = 18;
+                else if (this.class === 'fighter' || this.class === 'barbarian') this.shootCooldown = 22;
+                else this.shootCooldown = 20;
+
+                let target = (gregHostileState > 0 && gregHostileState < 3) ? {x: gregX, y: gregY} : getClosestEnemy(this.x, this.y);
+                let baseAngle = target ? Math.atan2(target.y - this.y, target.x - this.x) : Math.atan2(this.facing.y, this.facing.x);
+
+                // Necromancer demon summon logic
+                if (this.class === 'darkwizard') {
+                    let maxDemons = this.dualWield ? 6 : 3;
+                    let toSummon = this.dualWield ? 2 : 1;
+                    
+                    let summonedCount = 0;
+                    for (let s = 0; s < toSummon; s++) {
+                        if (minions.length < maxDemons) {
+                            let isSuper = Math.random() < 0.13;
+                            let sx = this.x + (Math.random() - 0.5) * 30;
+                            let sy = this.y + (Math.random() - 0.5) * 30;
+                            minions.push(new Minion(sx, sy, isSuper));
+                            damageTexts.push({ 
+                                x: this.x, 
+                                y: this.y - 25 - summonedCount * 12, 
+                                text: isSuper ? "SUPER DEMON!" : "SUMMON DEMON", 
+                                life: 40,
+                                color: isSuper ? '#f1c40f' : '#e74c3c'
+                            });
+                            summonedCount++;
+                            sfx.play('teleport');
+                        }
+                    }
+                    if (summonedCount === 0) {
+                        damageTexts.push({ x: this.x, y: this.y - 20, text: "MAX DEMONS REACHED", life: 30, color: '#9b59b6' });
+                    }
+                    return;
+                }
+
+                let dmg = this.damage * (this.weaponLevel * 0.5 + 0.5);
+                let projType = 'linear';
+                if (this.class === 'fighter' || this.class === 'barbarian') projType = 'melee';
+                else if (this.class === 'wizard') projType = 'homing';
+                else if (this.class === 'artificer') projType = 'lightning_ball';
+
+                // Play sound effects
+                if (projType === 'melee') sfx.play('slash');
+                else if (this.class === 'creator') sfx.play('shoot_fast');
+                else sfx.play('shoot');
+
+                let finalAngle = baseAngle;
+                if (this.class === 'creator') finalAngle += (Math.random() - Math.random()) * 0.28;
+
+                if (projType === 'melee') {
+                    // Melee swings
+                    if (this.dualWield) {
+                        // Double strike forwards and backwards
+                        projectiles.push(new Projectile(this.x, this.y, 0, 0, dmg, 'melee', finalAngle, this.legendaryDebuff));
+                        projectiles.push(new Projectile(this.x, this.y, 0, 0, dmg, 'melee', finalAngle + Math.PI, this.legendaryDebuff));
+                    } else {
+                        projectiles.push(new Projectile(this.x, this.y, 0, 0, dmg, 'melee', finalAngle, this.legendaryDebuff));
+                    }
+                } else {
+                    // Ranged projectiles
+                    if (this.dualWield) {
+                        // Twin parallel projectiles
+                        let perpAngle = finalAngle + Math.PI / 2;
+                        let offset = 14;
+                        let leftX = this.x + Math.cos(perpAngle) * offset; 
+                        let leftY = this.y + Math.sin(perpAngle) * offset;
+                        let rightX = this.x - Math.cos(perpAngle) * offset; 
+                        let rightY = this.y - Math.sin(perpAngle) * offset;
+                        
+                        let speed = this.class === 'ranger' ? 9.5 : 6.5;
+                        projectiles.push(new Projectile(leftX, leftY, Math.cos(finalAngle)*speed, Math.sin(finalAngle)*speed, dmg, projType, finalAngle, this.legendaryDebuff));
+                        projectiles.push(new Projectile(rightX, rightY, Math.cos(finalAngle)*speed, Math.sin(finalAngle)*speed, dmg, projType, finalAngle, this.legendaryDebuff));
+                    } else {
+                        let speed = this.class === 'ranger' ? 9.5 : 6.5;
+                        projectiles.push(new Projectile(this.x, this.y, Math.cos(finalAngle)*speed, Math.sin(finalAngle)*speed, dmg, projType, finalAngle, this.legendaryDebuff));
+                    }
+                }
+            }
+
+            draw() {
+                ctx.save();
+                
+                // Shadow
+                ctx.fillStyle = 'rgba(0,0,0,0.35)'; 
+                ctx.beginPath(); ctx.arc(this.x, this.y + 13, 11, 0, Math.PI*2); ctx.fill();
+                
+                // Body Armor based on Class
+                if (this.class === 'fighter') ctx.fillStyle = '#95a5a6';
+                else if (this.class === 'ranger') ctx.fillStyle = '#2ecc71';
+                else if (this.class === 'wizard') ctx.fillStyle = '#9b59b6';
+                else if (this.class === 'artificer') ctx.fillStyle = '#3498db';
+                else if (this.class === 'barbarian') ctx.fillStyle = '#d35400';
+                else if (this.class === 'darkwizard') ctx.fillStyle = '#2c3e50';
+                else if (this.class === 'creator') ctx.fillStyle = '#ff00ff';
+                
+                ctx.fillRect(this.x - 11, this.y - 15, 22, 26);
+                
+                // Skin/Head
+                ctx.fillStyle = '#ffdbac'; ctx.fillRect(this.x - 8, this.y - 25, 16, 11);
+                
+                // Helmet/Hair detailing
+                if (this.class === 'fighter') { ctx.fillStyle = '#7f8c8d'; ctx.fillRect(this.x - 9, this.y - 26, 18, 4); }
+                else if (this.class === 'wizard' || this.class === 'darkwizard') { ctx.fillStyle = '#8e44ad'; ctx.fillRect(this.x - 9, this.y - 27, 18, 5); }
+                else if (this.class === 'barbarian') { ctx.fillStyle = '#d35400'; ctx.fillRect(this.x - 9, this.y - 25, 18, 3); }
+                else if (this.class === 'creator') { ctx.fillStyle = '#ff00ff'; ctx.fillRect(this.x - 9, this.y - 27, 18, 4); }
+                
+                // Eyes
+                ctx.fillStyle = '#000'; ctx.fillRect(this.x - 5, this.y - 20, 2, 3); ctx.fillRect(this.x + 3, this.y - 20, 2, 3);
+                
+                // Draw current weapons visually next to sprite
+                ctx.fillStyle = '#bdc3c7';
+                if (this.class === 'fighter' || this.class === 'barbarian') {
+                    // Sword / Axe
+                    ctx.fillStyle = '#7f8c8d'; ctx.fillRect(this.x + 10, this.y - 12, 3, 18);
+                    ctx.fillStyle = '#d35400'; ctx.fillRect(this.x + 9, this.y + 2, 5, 2); // hilt
+                } else if (this.class === 'ranger') {
+                    // Bow
+                    ctx.strokeStyle = '#27ae60'; ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.arc(this.x + 11, this.y - 2, 8, -Math.PI/2, Math.PI/2); ctx.stroke();
+                } else if (this.class === 'wizard' || this.class === 'darkwizard') {
+                    // Wand
+                    ctx.fillStyle = '#795548'; ctx.fillRect(this.x + 10, this.y - 8, 3, 12);
+                    ctx.fillStyle = '#ff00ff'; ctx.fillRect(this.x + 9, this.y - 12, 5, 4);
+                } else if (this.class === 'artificer') {
+                    // Electro Cannon
+                    ctx.fillStyle = '#34495e'; ctx.fillRect(this.x + 8, this.y - 8, 6, 12);
+                    ctx.fillStyle = '#00ffff'; ctx.fillRect(this.x + 9, this.y + 1, 4, 3);
+                }
+                
+                // Golden Ring for Invulnerability
+                if (this.invulnTimer > 0) {
+                    ctx.shadowBlur = 15; ctx.shadowColor = '#f1c40f';
+                    ctx.strokeStyle = '#f1c40f'; ctx.lineWidth = 3; 
+                    ctx.beginPath(); ctx.arc(this.x, this.y - 2, 22 + Math.sin(Date.now()/50)*2, 0, Math.PI*2); ctx.stroke();
+                }
+                ctx.restore();
+            }
+        }
+
+        // --- NECROMANCER DEMONS ---
+        class Minion {
+            constructor(x, y, isSuper) {
+                this.x = x; this.y = y; this.isSuper = isSuper;
+                this.radius = isSuper ? 14 : 9; 
+                this.hp = isSuper ? 100 : 40;
+                this.maxHp = this.hp; 
+                this.speed = isSuper ? 2.5 : 3.0; 
+                this.damage = isSuper ? 28 : 12;
+                this.biteCooldown = 0;
+            }
+            update() {
+                if (this.biteCooldown > 0) this.biteCooldown--;
+
+                let target = (gregHostileState > 0 && gregHostileState < 3) ? {x: gregX, y: gregY, radius: 16, hp: gregHP} : getClosestEnemy(this.x, this.y);
+                if (target) {
+                    let angle = Math.atan2(target.y - this.y, target.x - this.x);
+                    this.x += Math.cos(angle) * this.speed; 
+                    this.y += Math.sin(angle) * this.speed;
+
+                    let dist = Math.hypot(target.x - this.x, target.y - this.y);
+                    if (dist < this.radius + target.radius) {
+                        if (this.biteCooldown === 0) {
+                            sfx.play('hit');
+                            this.biteCooldown = 25; // rate limit hits
+                            
+                            // Pop blood/bite particles
+                            for(let i=0; i<8; i++) {
+                                spawnParticle(target.x, target.y, '#c0392b', 2);
+                            }
+
+                            if (gregHostileState > 0 && gregHostileState < 3) {
+                                gregHP -= this.damage;
+                                damageTexts.push({ x: gregX, y: gregY - 15, text: Math.floor(this.damage), life: 25, color: '#e74c3c' });
+                                if (gregHP <= 0) { handleGregDeath(); return false; }
+                            } else {
+                                target.hp -= this.damage;
+                                damageTexts.push({ x: target.x, y: target.y - 15, text: Math.floor(this.damage), life: 25, color: '#ff7777' });
+                                if (target.hp <= 0) handleEnemyDeath(target);
+                            }
+                        }
+                    }
+                } else {
+                    // No enemies: follow player closely
+                    let angle = Math.atan2(player.y - this.y, player.x - this.x);
+                    let distToPlayer = Math.hypot(player.x - this.x, player.y - this.y);
+                    if (distToPlayer > 50) {
+                        this.x += Math.cos(angle) * this.speed; 
+                        this.y += Math.sin(angle) * this.speed;
+                    } else {
+                        // Wander orbit
+                        let orbitAngle = (Date.now() / 800) + (minions.indexOf(this) * Math.PI / 3);
+                        this.x = player.x + Math.cos(orbitAngle) * 35;
+                        this.y = player.y + Math.sin(orbitAngle) * 35;
+                    }
+                }
+                return (gregHostileState === 3) ? false : true;
+            }
+            draw() {
+                ctx.save(); 
+                ctx.fillStyle = this.isSuper ? '#f1c40f' : '#c0392b';
+                if (this.isSuper) {
+                    ctx.shadowBlur = 10; ctx.shadowColor = '#f1c40f';
+                }
+                // Draw tiny demon body with horns
+                ctx.fillRect(this.x - this.radius, this.y - this.radius, this.radius*2, this.radius*2);
+                
+                // Horns
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(this.x - this.radius, this.y - this.radius - 3, 2, 3);
+                ctx.fillRect(this.x + this.radius - 2, this.y - this.radius - 3, 2, 3);
+                
+                // Eyes
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(this.x - this.radius/2, this.y - this.radius/2, 2, 2);
+                ctx.fillRect(this.x + this.radius/2 - 2, this.y - this.radius/2, 2, 2);
+                ctx.restore();
+            }
+        }
+
+        // --- ENEMY CLASS ---
+        class Enemy {
+            constructor(x, y, type) {
+                this.x = x; this.y = y; this.type = type;
+                this.isDebuffed = false; this.debuffTimer = 0; 
+                this.shootTimer = Math.random() * 60;
+                
+                // DOT Infusions
+                this.dotType = null; // 'BURN'
+                this.dotDuration = 0; 
+                this.dotTickTimer = 0;
+
+                if (type === 'dummy') { this.hp = 10; this.maxHp = 10; this.speed = 0; this.color = '#bdc3c7'; this.radius = 14; }
+                else if (type === 'slime') { this.hp = 40; this.maxHp = 40; this.speed = 1.2; this.color = '#2ecc71'; this.radius = 12; }
+                else if (type === 'skeleton') { this.hp = 65; this.maxHp = 65; this.speed = 2.0; this.color = '#ecf0f1'; this.radius = 14; }
+                else if (type === 'warlock') { this.hp = 110; this.maxHp = 110; this.speed = 1.5; this.color = '#8e44ad'; this.radius = 15; }
+                
+                // Bosses
+                else if (type === 'malakor_1') { this.hp = 600; this.maxHp = 600; this.speed = 1.0; this.color = '#e74c3c'; this.radius = 35; this.teleportCooldown = 150; }
+                else if (type === 'malakor_2') { this.hp = 850; this.maxHp = 850; this.speed = 1.8; this.color = '#c0392b'; this.radius = 38; }
+            }
+
+            update() {
+                // DoT Damage check
+                if (this.dotDuration > 0) {
+                    this.dotDuration--; 
+                    this.dotTickTimer++;
+                    if (this.dotTickTimer >= 30) { // check every 0.5s
+                        this.dotTickTimer = 0; 
+                        this.hp -= 8;
+                        damageTexts.push({ x: this.x, y: this.y - 20, text: "8", life: 25, color: '#e67e22' });
+                        sfx.play('hit');
+                        
+                        // Burn particles
+                        for (let i = 0; i < 4; i++) {
+                            spawnParticle(this.x, this.y, '#e67e22', 2);
+                        }
+                        
+                        if (this.hp <= 0) { handleEnemyDeath(this); return; }
+                    }
+                }
+
+                let currentSpeed = this.speed;
+                if (this.isDebuffed) { // Freeze Slow down
+                    currentSpeed *= 0.5; 
+                    this.debuffTimer--; 
+                    if (this.debuffTimer <= 0) this.isDebuffed = false;
+                    
+                    // Freeze ice flakes
+                    if (Math.random() < 0.1) spawnParticle(this.x, this.y, '#00ffff', 2);
+                }
+
+                if (this.type !== 'dummy') {
+                    const angle = Math.atan2(player.y - this.y, player.x - this.x);
+                    this.x += Math.cos(angle) * currentSpeed; 
+                    this.y += Math.sin(angle) * currentSpeed;
+
+                    this.shootTimer++;
+                    
+                    // Warlock Fireball
+                    if (this.type === 'warlock' && this.shootTimer >= 90) {
+                        this.shootTimer = 0; 
+                        projectiles.push(new Projectile(this.x, this.y, Math.cos(angle)*4, Math.sin(angle)*4, 12, 'warlock_orb', angle, false));
+                        sfx.play('shoot');
+                    } 
+                    
+                    // Malakor Boss Attacks
+                    else if (this.type === 'malakor_1') {
+                        this.teleportCooldown--;
+                        if (this.teleportCooldown <= 0) {
+                            // Teleport Malakor
+                            sfx.play('teleport');
+                            screenShake = 12;
+                            // Flash particles at old location
+                            for (let i = 0; i < 20; i++) spawnParticle(this.x, this.y, '#9b59b6', 4);
+                            
+                            // Re-appear at a random coordinate
+                            this.x = 150 + Math.random() * 500;
+                            this.y = 150 + Math.random() * 300;
+                            this.teleportCooldown = 180; // Reset Cooldown
+                            
+                            // 8-way fire ring instantly upon teleport
+                            for(let i=0; i<8; i++){
+                                let ringAngle = (Math.PI*2 / 8) * i;
+                                projectiles.push(new Projectile(this.x, this.y, Math.cos(ringAngle)*4.5, Math.sin(ringAngle)*4.5, 16, 'malakor_orb', ringAngle, false));
+                            }
+                        }
+                    } 
+                    else if (this.type === 'malakor_2' && this.shootTimer >= 45) {
+                        this.shootTimer = 0;
+                        sfx.play('shoot');
+                        let count = 12;
+                        for(let i=0; i<count; i++){
+                            let bAngle = (Math.PI*2 / count) * i;
+                            projectiles.push(new Projectile(this.x, this.y, Math.cos(bAngle)*4.0, Math.sin(bAngle)*4.0, 18, 'malakor_orb', bAngle, false));
+                        }
+                    }
+
+                    // Collision check with Player
+                    if (Math.hypot(player.x - this.x, player.y - this.y) < this.radius + player.radius) {
+                        if (player.invulnTimer <= 0) {
+                            let dmgInflicted = this.type === 'malakor_2' ? 1.0 : this.type === 'malakor_1' ? 0.6 : 0.35;
+                            player.hp -= dmgInflicted;
+                            if (Math.random() < 0.08) {
+                                sfx.play('hit_player');
+                                screenShake = 4;
+                            }
+                            if(player.hp <= 0) {
+                                player.hp = 0;
+                                triggerGameOver("Obliterated by " + (this.type.startsWith('malakor') ? "Malakor the Conqueror" : "dungeon monsters"));
+                            }
+                        }
+                    }
+                }
+            }
+
+            draw() {
+                if (this.type === 'malakor_1' || this.type === 'malakor_2') {
+                    drawMalakorSprite(ctx, this.x, this.y, this.type);
+                } else {
+                    ctx.save();
+                    
+                    // Ground Drop Shadow
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+                    ctx.beginPath();
+                    ctx.ellipse(this.x, this.y + this.radius - 2, this.radius * 0.9, 5, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Ice debuff visual tint
+                    if (this.isDebuffed) {
+                        ctx.shadowBlur = 10; ctx.shadowColor = '#00ffff';
+                    } else if (this.dotDuration > 0) { // Burn visual glow
+                        ctx.shadowBlur = 10; ctx.shadowColor = '#e67e22';
+                    }
+
+                    if (this.type === 'dummy') {
+                        ctx.fillStyle = this.color;
+                        ctx.fillRect(this.x - this.radius, this.y - this.radius, this.radius*2, this.radius*2);
+                        
+                        // Red Target ring
+                        ctx.strokeStyle = '#c0392b'; ctx.lineWidth = 2;
+                        ctx.strokeRect(this.x - this.radius + 3, this.y - this.radius + 3, this.radius*2 - 6, this.radius*2 - 6);
+                    }
+                    else if (this.type === 'slime') {
+                        let bounce = Math.abs(Math.sin(Date.now() / 140)) * 4;
+                        let sWidth = this.radius + (bounce * 0.4);
+                        let sHeight = (this.radius - 2) - (bounce * 0.4);
+                        
+                        ctx.fillStyle = this.isDebuffed ? '#7fb3d5' : this.color; 
+                        ctx.beginPath();
+                        ctx.ellipse(this.x, this.y + (bounce * 0.3), sWidth, sHeight, 0, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        // Slime face
+                        ctx.fillStyle = '#fff';
+                        ctx.fillRect(this.x - 4, this.y - 2 + (bounce * 0.3), 2, 2);
+                        ctx.fillRect(this.x + 2, this.y - 2 + (bounce * 0.3), 2, 2);
+                    } 
+                    else if (this.type === 'skeleton') {
+                        let rad = this.radius;
+                        ctx.fillStyle = this.isDebuffed ? '#a9cce3' : '#ecf0f1';
+                        
+                        // Head skull
+                        ctx.fillRect(this.x - 6, this.y - rad, 12, 10);
+                        // Red eyes
+                        ctx.fillStyle = '#ff0000';
+                        ctx.fillRect(this.x - 4, this.y - rad + 3, 2, 2);
+                        ctx.fillRect(this.x + 2, this.y - rad + 3, 2, 2);
+                        
+                        // Ribs
+                        ctx.fillStyle = this.isDebuffed ? '#a9cce3' : '#bdc3c7';
+                        ctx.fillRect(this.x - 2, this.y - rad + 10, 4, 12);
+                        ctx.fillRect(this.x - 8, this.y - rad + 12, 16, 2);
+                        ctx.fillRect(this.x - 6, this.y - rad + 16, 12, 2);
+                    } 
+                    else if (this.type === 'warlock') {
+                        let rad = this.radius;
+                        let floatY = Math.sin(Date.now() / 180) * 4;
+
+                        // Purple Cloak
+                        ctx.fillStyle = this.isDebuffed ? '#2e4053' : '#4a235a'; 
+                        ctx.beginPath();
+                        ctx.moveTo(this.x - rad, this.y + rad + floatY);
+                        ctx.lineTo(this.x, this.y - rad + floatY);
+                        ctx.lineTo(this.x + rad, this.y + rad + floatY);
+                        ctx.closePath();
+                        ctx.fill();
+
+                        // Shadow Face mask
+                        ctx.fillStyle = '#111116';
+                        ctx.fillRect(this.x - 5, this.y - 4 + floatY, 10, 8);
+
+                        // Red visor eye
+                        ctx.fillStyle = '#ff0000';
+                        ctx.fillRect(this.x - 3, this.y - 2 + floatY, 6, 2);
+                    }
+                    ctx.restore();
+                }
+
+                // Health bar above enemy
+                if (this.hp < this.maxHp) {
+                    ctx.save(); 
+                    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(this.x - 16, this.y - this.radius - 12, 32, 4);
+                    ctx.fillStyle = '#ff3e3e'; ctx.fillRect(this.x - 16, this.y - this.radius - 12, (this.hp/this.maxHp)*32, 4); 
+                    ctx.restore();
+                }
+            }
+        }
+
+        // --- PROJECTILE CLASS ---
+        class Projectile {
+            constructor(x, y, vx, vy, dmg, type, angle, isLegendary) {
+                this.x = x; this.y = y; this.vx = vx; this.vy = vy;
+                this.damage = dmg; this.type = type; this.angle = angle;
+                this.isLegendary = isLegendary;
+                this.life = type === 'melee' ? 10 : 160;
+                this.radius = type === 'melee' ? 36 : type === 'warlock_orb' ? 7 : type === 'malakor_orb' ? 9 : 5;
+                this.gregNumberText = Math.floor(Math.random() * 10).toString();
+                this.hitEnemies = []; // For piercing arrows
+            }
+
+            update() {
+                this.life--;
+                
+                // Fighter / Barbarian melee crescent anchor update
+                if (this.type === 'melee') {
+                    let offset = (10 - this.life) * 4.2;
+                    this.x = player.x + Math.cos(this.angle) * offset;
+                    this.y = player.y + Math.sin(this.angle) * offset;
+                } else if (this.type === 'homing') {
+                    // Wizard Homing Wand projectile
+                    let target = (gregHostileState > 0 && gregHostileState < 3) ? {x: gregX, y: gregY} : getClosestEnemy(this.x, this.y);
+                    if (target) {
+                        const targetAngle = Math.atan2(target.y - this.y, target.x - this.x);
+                        // Interpolate vectors for organic curvy tracking
+                        this.vx = this.vx * 0.88 + Math.cos(targetAngle) * 7.5 * 0.12; 
+                        this.vy = this.vy * 0.88 + Math.sin(targetAngle) * 7.5 * 0.12;
+                    }
+                    this.x += this.vx; this.y += this.vy;
+                } else {
+                    this.x += this.vx; this.y += this.vy;
+                }
+
+                if (gregHostileState === 3 && this.type === 'greg_number') { this.life = 0; return; }
+
+                // Check collision depending on project type (friendly vs hostile)
+                if (this.type === 'warlock_orb' || this.type === 'malakor_orb' || this.type === 'greg_number') {
+                    // Hostile bullets hitting Player
+                    if (Math.hypot(player.x - this.x, player.y - this.y) < player.radius + this.radius) {
+                        if (player.invulnTimer <= 0) {
+                            player.hp -= this.damage; 
+                            sfx.play('hit_player');
+                            screenShake = 6;
+                            
+                            damageTexts.push({ x: player.x, y: player.y - 20, text: Math.floor(this.damage).toString(), life: 30, color: '#ff3e3e' });
+                            
+                            if (player.hp <= 0) {
+                                player.hp = 0;
+                                triggerGameOver(gregHostileState > 0 ? "Audited to death by Greg from Accounting." : "Perished in the bullet hell.");
+                            }
+                        }
+                        this.life = 0;
+                    }
+                } else {
+                    // Friendly attacks hitting Enemies or Greg
+                    if (malakorDefeated && gregHostileState > 0 && gregHostileState < 3) {
+                        // Combat against Evil / God Greg
+                        if (Math.hypot(gregX - this.x, gregY - this.y) < this.radius + 14) {
+                            gregHP -= this.damage;
+                            sfx.play('hit');
+                            damageTexts.push({ x: gregX, y: gregY - 15, text: Math.floor(this.damage), life: 25, color: '#00ffff' });
+                            if (this.type !== 'melee') this.life = 0;
+                            if (gregHP <= 0) handleGregDeath();
+                            return;
+                        }
+                    }
+
+                    if (malakorDefeated && gregHostileState === 0) {
+                        // Betrayal check: hitting peaceful Greg triggers boss fight
+                        if (Math.hypot(gregX - this.x, gregY - this.y) < this.radius + 14) {
+                            triggerGregBetrayal(); 
+                            this.life = 0; 
+                            return;
+                        }
+                    }
+
+                    for (let e of enemies) {
+                        if (Math.hypot(e.x - this.x, e.y - this.y) < this.radius + e.radius) {
+                            if (player.class === 'ranger') {
+                                // Piercing arrow check: only hit each enemy once
+                                if (this.hitEnemies.includes(e)) continue;
+                                this.hitEnemies.push(e);
+                            }
+
+                            let finalDmg = this.damage;
+                            
+                            // Infusions checks
+                            if (player.activeElementalDebuff === 'BURN') {
+                                finalDmg = Math.floor(finalDmg * 1.2);
+                                e.dotType = 'BURN';
+                                e.dotDuration = 180;
+                                e.dotTickTimer = 0;
+                            } else if (player.activeElementalDebuff === 'FREEZE') {
+                                e.isDebuffed = true;
+                                e.debuffTimer = 180;
+                            }
+
+                            // Artificer chain lightning
+                            if (this.type === 'lightning_ball') {
+                                triggerLightningChain(e, finalDmg);
+                            } else {
+                                e.hp -= finalDmg; 
+                                damageTexts.push({ x: e.x, y: e.y - 15, text: Math.floor(finalDmg), life: 25, color: '#f1c40f' });
+                                sfx.play('hit');
+                                
+                                // Spawn spark particles
+                                for(let i=0; i<6; i++) spawnParticle(e.x, e.y, '#f1c40f', 2);
+                            }
+
+                            // Non-melee, non-piercing bullets die on impact
+                            if (this.type !== 'melee' && player.class !== 'ranger') {
+                                this.life = 0;
+                            }
+                            
+                            if (e.hp <= 0) handleEnemyDeath(e);
+                            break;
+                        }
+                    }
+                }
+            }
+
+            draw() {
+                ctx.save();
+                if (this.isLegendary) {
+                    ctx.shadowBlur = 12; ctx.shadowColor = '#f1c40f';
+                }
+
+                if (this.type === 'melee') {
+                    ctx.strokeStyle = this.isLegendary ? 'rgba(241, 196, 15, 0.9)' : 'rgba(236, 240, 241, 0.7)'; 
+                    ctx.lineWidth = 5; ctx.beginPath(); 
+                    ctx.arc(player.x, player.y, (10 - this.life) * 4.2 + 10, this.angle - 0.7, this.angle + 0.7); 
+                    ctx.stroke();
+                } else if (this.type === 'lightning_ball') {
+                    ctx.fillStyle = '#00ffff'; ctx.beginPath(); ctx.arc(this.x, this.y, 7, 0, Math.PI*2); ctx.fill();
+                    ctx.fillStyle = '#fff'; ctx.fillRect(this.x - 2, this.y - 2, 4, 4);
+                } else if (this.type === 'homing') {
+                    ctx.fillStyle = '#9b59b6'; ctx.shadowBlur = 10; ctx.shadowColor = '#9b59b6';
+                    ctx.beginPath(); ctx.arc(this.x, this.y, 6, 0, Math.PI*2); ctx.fill();
+                } else if (this.type === 'warlock_orb') {
+                    ctx.fillStyle = '#e74c3c'; ctx.shadowBlur = 10; ctx.shadowColor = '#e74c3c'; 
+                    ctx.beginPath(); ctx.arc(this.x, this.y, this.radius, 0, Math.PI*2); ctx.fill();
+                } else if (this.type === 'malakor_orb') {
+                    ctx.fillStyle = '#e67e22'; ctx.shadowBlur = 12; ctx.shadowColor = '#d35400'; 
+                    ctx.beginPath(); ctx.arc(this.x, this.y, this.radius, 0, Math.PI*2); ctx.fill();
+                } else if (this.type === 'greg_number') {
+                    ctx.fillStyle = gregHostileState === 2 ? '#00ffff' : '#ffeb3b';
+                    ctx.font = gregHostileState === 2 ? '11px "Press Start 2P"' : '9px "Press Start 2P"';
+                    ctx.fillText(this.gregNumberText, this.x - 4, this.y + 4);
+                } else {
+                    // Regular linear bullets
+                    ctx.fillStyle = player.class === 'creator' ? '#00ffff' : this.isLegendary ? '#f1c40f' : '#f39c12'; 
+                    ctx.fillRect(this.x - 5, this.y - 2, 10, 4);
+                }
+                ctx.restore();
+            }
+        }
+
+        // --- ARTIFICER LIGHTNING CHAIN IMPLEMENTATION ---
+        function triggerLightningChain(startEnemy, baseDmg) {
+            sfx.play('chain');
+            let chained = [startEnemy]; 
+            startEnemy.hp -= baseDmg;
+            damageTexts.push({ x: startEnemy.x, y: startEnemy.y - 15, text: Math.floor(baseDmg), life: 25, color: '#00ffff' });
+            
+            for (let i = 0; i < 3; i++) {
+                let last = chained[chained.length - 1]; 
+                let next = null; 
+                let bestDist = 160; // Max reach
+                
+                for (let e of enemies) {
+                    if (chained.includes(e)) continue;
+                    let d = Math.hypot(e.x - last.x, e.y - last.y); 
+                    if (d < bestDist) { bestDist = d; next = e; }
+                }
+                
+                if (next) {
+                    next.hp -= baseDmg; 
+                    damageTexts.push({ x: next.x, y: next.y - 15, text: Math.floor(baseDmg), life: 25, color: '#00ffff' });
+                    lightningChains.push({ x1: last.x, y1: last.y, x2: next.x, y2: next.y, life: 12 }); 
+                    chained.push(next);
+                    if (next.hp <= 0) handleEnemyDeath(next);
+                } else break;
+            }
+        }
+
+        // --- DROPS / ITEMS ---
+        class Item {
+            constructor(x, y, type) { this.x = x; this.y = y; this.type = type; this.radius = 10; }
+            update() {
+                if (Math.hypot(player.x - this.x, player.y - this.y) < player.radius + this.radius) {
+                    sfx.play('upgrade');
+                    if (this.type === 'coin') { 
+                        player.coins += 10; statsXP += 15; 
+                        damageTexts.push({ x: this.x, y: this.y - 20, text: "+$10 GOLD", life: 30, color: '#f1c40f' });
+                    }
+                    else if (this.type === 'weapon_drop') { 
+                        player.weaponLevel = 2; statsXP += 50; 
+                        damageTexts.push({ x: this.x, y: this.y - 25, text: "WEAPON UPGRADED (LVL 2)!", life: 50, color: '#3498db' });
+                    }
+                    else if (this.type === 'legendary_drop') { 
+                        player.weaponLevel = 3; player.legendaryDebuff = true; statsXP += 100; 
+                        damageTexts.push({ x: this.x, y: this.y - 25, text: "LEGENDARY LEVEL 3 UNLOCKED!", life: 60, color: '#f1c40f' });
+                    }
+                    else if (this.type === 'boss_key') { 
+                        hasBossKey = true; 
+                        damageTexts.push({ x: this.x, y: this.y - 25, text: "GOT CAGE KEY!", life: 50, color: '#e74c3c' }); 
+                    }
+                    return true;
+                }
+                return false;
+            }
+            draw() {
+                ctx.save();
+                // Shadow
+                ctx.fillStyle = 'rgba(0,0,0,0.3)';
+                ctx.beginPath(); ctx.ellipse(this.x, this.y + 7, 7, 3, 0, 0, Math.PI*2); ctx.fill();
+
+                if (this.type === 'boss_key') {
+                    // Cage Key drawing
+                    ctx.fillStyle = '#f1c40f'; 
+                    ctx.fillRect(this.x - 2, this.y - 6, 4, 12);
+                    ctx.fillRect(this.x - 5, this.y - 6, 10, 4); // handle
+                    ctx.fillRect(this.x + 2, this.y + 2, 3, 2);  // teeth
+                    ctx.fillRect(this.x + 2, this.y - 2, 3, 2);
+                } else if (this.type === 'weapon_drop') {
+                    // Sword item
+                    ctx.fillStyle = '#3498db'; ctx.fillRect(this.x - 2, this.y - 8, 4, 14);
+                    ctx.fillStyle = '#fff'; ctx.fillRect(this.x - 5, this.y - 2, 10, 2);
+                } else if (this.type === 'legendary_drop') {
+                    // Glowing yellow star chest
+                    ctx.fillStyle = '#f1c40f'; ctx.shadowBlur = 10; ctx.shadowColor = '#f1c40f';
+                    ctx.fillRect(this.x - 6, this.y - 6, 12, 12);
+                    ctx.fillStyle = '#ffffff'; ctx.fillRect(this.x - 2, this.y - 2, 4, 4);
+                } else {
+                    // Gold Coin
+                    ctx.fillStyle = '#f1c40f'; ctx.beginPath(); ctx.arc(this.x, this.y, 5, 0, Math.PI*2); ctx.fill();
+                    ctx.fillStyle = '#fff'; ctx.fillRect(this.x - 1, this.y - 1, 2, 2);
+                }
+                ctx.restore();
+            }
+        }
+
+        // --- UTILITY ENGINE LOOPS ---
+        function getClosestEnemy(x, y) {
+            let closest = null; let minDist = Infinity;
+            for (let e of enemies) {
+                let d = Math.hypot(e.x - x, e.y - y); if (d < minDist) { minDist = d; closest = e; }
+            }
+            return closest;
+        }
+
+        function spawnParticle(x, y, color, size) {
+            particles.push({ 
+                x: x, y: y, 
+                vx: (Math.random()-0.5)*3.5, 
+                vy: (Math.random()-0.5)*3.5, 
+                life: 12+Math.random()*12, 
+                color: color, 
+                size: size 
+            });
+        }
+
+        function generateEnemies() {
+            enemies = []; 
+            let count = currentFloor * 2 + currentRoom + 1;
+            
+            for (let i = 0; i < count; i++) {
+                let rx = 120 + Math.random() * 560; 
+                let ry = 120 + Math.random() * 320; 
+                let sel = 'slime';
+                
+                if (currentFloor === 2) sel = Math.random() < 0.6 ? 'slime' : 'skeleton';
+                else if (currentFloor === 3) { 
+                    let r = Math.random(); 
+                    sel = r < 0.3 ? 'slime' : r < 0.7 ? 'skeleton' : 'warlock'; 
+                }
+                enemies.push(new Enemy(rx, ry, sel));
+            }
+        }
+
+        function handleEnemyDeath(e) {
+            enemies = enemies.filter(item => item !== e);
+            if (e.type !== 'dummy') { 
+                statsEnemiesKilled++; 
+                statsXP += 25; 
+            }
+            
+            // Pop death particles
+            sfx.play('hit');
+            for(let i=0; i<16; i++) spawnParticle(e.x, e.y, e.color, 4);
+
+            if (e.type === 'dummy') { 
+                tutorialStep = 2; 
+                document.getElementById('dialogue-text').innerText = gregDialogues[2]; 
+                return; 
+            }
+            
+            if (e.type === 'slime' || e.type === 'skeleton' || e.type === 'warlock') {
+                items.push(new Item(e.x, e.y, 'coin'));
+            }
+            if (e.type === 'warlock' && Math.random() < 0.35) {
+                items.push(new Item(e.x, e.y + 10, 'weapon_drop'));
+            }
+            
+            if (e.type === 'malakor_1') { 
+                sfx.play('victory');
+                screenShake = 20;
+                // Transition instantly to Phase 2
+                setTimeout(() => { 
+                    enemies.push(new Enemy(400, 250, 'malakor_2')); 
+                }, 20); 
+            }
+            else if (e.type === 'malakor_2') { 
+                sfx.play('victory');
+                screenShake = 30;
+                items.push(new Item(e.x, e.y, 'boss_key')); 
+                items.push(new Item(e.x - 22, e.y, 'legendary_drop')); 
+            }
+            
+            if (enemies.length === 0 && currentFloor !== 4 && currentFloor !== 0) {
+                exitDoorOpen = true;
+            }
+        }
+
+        function triggerGregBetrayal() {
+            gregHostileState = 1; gregHP = 40; gregMaxHP = 40;
+            sfx.play('hit_player');
+            screenShake = 15;
+            document.getElementById('dialogue-box').classList.add('hidden');
+            damageTexts.push({ x: gregX, y: gregY - 30, text: "THE ACCOUNTANT BETRAYAL!", life: 80, color: '#ff3e3e' });
+        }
+
+        function handleGregDeath() {
+            if (gregHostileState === 1) {
+                inVoidArena = true; 
+                gregHostileState = 2; 
+                gregHP = 1000; 
+                gregMaxHP = 1000;
+                gregX = 400; gregY = 200; 
+                player.x = 400; player.y = 480;
+                projectiles = [];
+                sfx.play('teleport');
+                screenShake = 25;
+                damageTexts.push({ x: gregX, y: gregY - 35, text: "KERNEL PANIC: GOD-FORM GREG UNLEASHED", life: 100, color: '#00ffff' });
+            } else if (gregHostileState === 2) {
+                gregHostileState = 3; 
+                projectiles = []; 
+                cancelAnimationFrame(gameLoopId);
+                sfx.play('victory');
+                
+                document.getElementById('victory-title').innerText = "YOU DOMINATE THE LOGS";
+                document.getElementById('victory-title').style.color = "#ff00ff";
+                document.getElementById('stat-summary').innerHTML = `
+                    <h3 style="color: #ff00ff; font-size:12px; margin-bottom:12px;"><i class="fa-solid fa-code-merge mr-2"></i>SIMULATION OVERFLOW DETECTED</h3>
+                    <p>• TOTAL ENEMIES LIQUIDATED: ${statsEnemiesKilled}</p>
+                    <p>• CALCULATORS SHATTERED: 4</p>
+                    <p>• TOTAL EXPERIMENTAL XP HELD: ${statsXP} XP</p>
+                    <p>• REVENUE ACQUIRED: $${player.coins} GOLD COINS</p>
+                    <br>
+                    <p style="color: #00ffff; font-size:8px; line-height:1.6;">You broke Greg's balance sheets and calculation boundaries. The void is yours, compile logs at your own discretion. Congratulations, Developer.</p>
+                `;
+                showScreen('victory-screen');
+            }
+        }
+
+        function triggerPeacefulEnding() {
+            cancelAnimationFrame(gameLoopId);
+            sfx.play('victory');
+            document.getElementById('victory-title').innerText = "SAFE SPREADSHEETS";
+            document.getElementById('victory-title').style.color = "#2ecc71";
+            document.getElementById('stat-summary').innerHTML = `
+                <h3 style="color: #2ecc71; font-size:11px; margin-bottom:12px;"><i class="fa-solid fa-file-excel mr-2"></i>Q3 REPORT SUCCESSFUL</h3>
+                <p>• GREG RESCUED & UNHARMED</p>
+                <p>• TOTAL ENEMIES KILLED: ${statsEnemiesKilled}</p>
+                <p>• EXPERIENCE ACCUMULATED: ${statsXP} XP</p>
+                <p>• COMPLIANCE METRICS MET: 100%</p>
+                <p>• REVENUE RETAINED: $${player.coins} GOLD COINS</p>
+                <br>
+                <p style="color: #bdc3c7; font-size:8px; line-height:1.6;">You returned to your audit cubicle safely. Excel functions compile cleanly without warnings. Greg is proud of your Q3 filing efficiency.</p>
+            `;
+            showScreen('victory-screen');
+        }
+
+        function proceedToNextRoom() {
+            sfx.play('upgrade');
+            currentRoom++; 
+            if (currentRoom > 4) { 
+                currentFloor++; 
+                currentRoom = 1; 
+            }
+            
+            // Portals spawning rates (mutually exclusive)
+            hasSecretDoor = (currentFloor > 0 && currentFloor < 4 && Math.random() < 0.35);
+            hasOrbDoor = (currentFloor > 0 && currentFloor < 4 && !hasSecretDoor && Math.random() < 0.40);
+
+            if (currentFloor > 3) {
+                currentFloor = 4; 
+                currentRoom = "FINAL LAIR";
+                hasBossKey = false; 
+                gregRescued = false; 
+                malakorDefeated = false; 
+                gregHostileState = 0; 
+                inVoidArena = false;
+                enemies.push(new Enemy(400, 250, 'malakor_1'));
+            } else {
+                generateEnemies();
+            }
+        }
+
+        function setupMerchantRoom() { 
+            sfx.play('teleport');
+            inMerchantRoom = true; 
+            merchantTalking = false; 
+            merchantConvoStep = 0; 
+        }
+        function setupOrbRoom() { 
+            sfx.play('teleport');
+            inOrbRoom = true; 
+            orbTalking = false; 
+        }
+
+        function advanceMerchantDialogue() {
+            sfx.play('click');
+            const opts = document.getElementById('dialogue-options');
+            if (merchantConvoStep === 1) {
+                document.getElementById('dialogue-text').innerText = merchantDialogues[1];
+                opts.innerHTML = `
+                    <button class="btn" onclick="buyDualWield(event)" style="font-size:7px;padding:6px 10px;margin:0;">DUAL WIELD (50G)</button>
+                    <button class="btn" onclick="buyDebuff('BURN', event)" style="font-size:7px;padding:6px 10px;margin:0;background:#d35400;">BURN INFUSION (30G)</button>
+                    <button class="btn" onclick="buyDebuff('FREEZE', event)" style="font-size:7px;padding:6px 10px;margin:0;background:#2980b9;">FREEZE INFUSION (30G)</button>
+                    <button class="btn" onclick="closeDialogue(event)" style="font-size:7px;padding:6px 10px;margin:0;background:#c0392b;">LEAVE</button>
+                `;
+                opts.classList.remove('hidden'); 
+                merchantConvoStep = 2;
+            }
+        }
+
+        function buyDebuff(type, e) { 
+            if (e) e.stopPropagation(); 
+            if (player.coins >= 30) { 
+                sfx.play('upgrade');
+                player.coins -= 30; 
+                player.activeElementalDebuff = type; 
+                closeDialogue(); 
+            } else {
+                sfx.play('hit');
+                damageTexts.push({ x: player.x, y: player.y - 20, text: "NOT ENOUGH COINS", life: 30, color: '#ff3e3e' });
+            }
+        }
+
+        function buyDualWield(e) { 
+            if (e) e.stopPropagation(); 
+            if (player.coins >= 50) { 
+                sfx.play('upgrade');
+                player.coins -= 50; 
+                player.dualWield = true; 
+                closeDialogue(); 
+            } else {
+                sfx.play('hit');
+                damageTexts.push({ x: player.x, y: player.y - 20, text: "NOT ENOUGH COINS", life: 30, color: '#ff3e3e' });
+            }
+        }
+
+        // --- GLITCH TEXT GENERATOR FOR GEMINI ORB ---
+        let typewriterIndex = 0;
+        let typewriterTargetText = '';
+        let typewriterInterval = null;
+
+        function runTypewriter(text) {
+            clearInterval(typewriterInterval);
+            typewriterIndex = 0;
+            typewriterTargetText = text;
+            document.getElementById('dialogue-text').textContent = '';
+            
+            typewriterInterval = setInterval(() => {
+                if (typewriterIndex < typewriterTargetText.length) {
+                    // Play click sound on alternate letters to make it sound like a pleasant typewriter ticks rather than buzzing
+                    if (typewriterIndex % 2 === 0 && typewriterTargetText.charAt(typewriterIndex) !== ' ') {
+                        sfx.play('click');
+                    }
+                    document.getElementById('dialogue-text').textContent += typewriterTargetText.charAt(typewriterIndex);
+                    typewriterIndex++;
+                } else {
+                    clearInterval(typewriterInterval);
+                }
+            }, 30);
+        }
+
+        function askGeminiOrb(topic, e) { 
+            if (e) e.stopPropagation(); 
+            let text = '';
+            if (topic === 'malakor') {
+                text = "Gemini Core: SYSTEM LOG #404... Malakor was compiled from corrupted coordinate loops. He locked Floor 4 to prevent garbage collector sweeps and stabilize his reality matrix.";
+            } else {
+                text = "Gemini Core: SYSTEM LOG #909... Greg manages the audit threads. His minigun is a kernel sanitizer. Warning: Attacking Greg will trigger absolute buffer overflow!";
+            }
+            runTypewriter(text);
+        }
+
+        function openGeminiDialogue() {
+            orbTalking = true; 
+            document.getElementById('dialogue-box').classList.remove('hidden');
+            runTypewriter("Gemini AI Core: Compiled memory structures loaded. Choose archive dump below:");
+            
+            const opts = document.getElementById('dialogue-options');
+            opts.innerHTML = `
+                <button class="btn" onclick="askGeminiOrb('malakor', event)" style="font-size:7px;padding:6px 10px;margin:0;">MALAKOR LOGS</button>
+                <button class="btn" onclick="askGeminiOrb('greg', event)" style="font-size:7px;padding:6px 10px;margin:0;">GREG TRUTH</button>
+                <button class="btn" onclick="closeDialogue(event)" style="font-size:7px;padding:6px 10px;margin:0;background:#c0392b;">DISCONNECT</button>
+            `;
+            opts.classList.remove('hidden');
+        }
+        
+        function closeDialogue(e) { 
+            if (e) e.stopPropagation(); 
+            merchantTalking = false; 
+            orbTalking = false; 
+            clearInterval(typewriterInterval);
+            document.getElementById('dialogue-box').classList.add('hidden'); 
+            document.getElementById('dialogue-options').classList.add('hidden'); 
+        }
+        
+        function onDialogueBoxClick() { 
+            if (inMerchantRoom && merchantTalking && merchantConvoStep < 2) advanceMerchantDialogue(); 
+        }
+
+        function startGame() {
+            showScreen('none'); 
+            if (document.activeElement) document.activeElement.blur();
+            player = new Player(playerClass);
+            
+            // Reset gameplay lists
+            enemies = []; projectiles = []; items = []; particles = []; damageTexts = []; minions = []; lightningChains = [];
+            currentFloor = 0; currentRoom = 1; tutorialStep = 0; exitDoorOpen = false; inMerchantRoom = false; inOrbRoom = false;
+            hasBossKey = false; gregRescued = false; malakorDefeated = false; gregHostileState = 0; inVoidArena = false;
+            statsEnemiesKilled = 0; statsXP = 0;
+            
+            // Build map torches
+            torches = [
+                new Torch(150, 60), new Torch(350, 60), new Torch(550, 60), new Torch(750, 60)
+            ];
+
+            // Set up Dialogue
+            document.getElementById('dialogue-box').classList.remove('hidden');
+            document.getElementById('dialogue-text').innerText = gregDialogues[0];
+            
+            if(gameLoopId) cancelAnimationFrame(gameLoopId);
+            gameLoopId = requestAnimationFrame(update);
+        }
+
+        function triggerGameOver(reason) { 
+            if (gregHostileState === 3) return; // ignore if won
+            cancelAnimationFrame(gameLoopId); 
+            sfx.play('defeat');
+            
+            document.getElementById('fail-reason').innerText = reason; 
+            document.getElementById('over-slain').innerText = `Total Slain: ${statsEnemiesKilled} monsters`;
+            document.getElementById('over-xp').innerText = `Experience: ${statsXP} XP`;
+            document.getElementById('over-gold').innerText = `Gold Collected: $${player.coins}`;
+            
+            showScreen('game-over'); 
+        }
+        
+        function restartToMenu() { 
+            document.getElementById('dialogue-box').classList.add('hidden'); 
+            showScreen('main-menu'); 
+        }
+
+        function isGameActive() {
+            return document.getElementById('main-menu').classList.contains('hidden') &&
+                   document.getElementById('char-select').classList.contains('hidden') &&
+                   document.getElementById('game-over').classList.contains('hidden') &&
+                   document.getElementById('victory-screen').classList.contains('hidden');
+        }
+
+        // --- CORE GAME LOOP ---
+        function update() {
+            if (!isGameActive()) return;
+            ctx.clearRect(0, 0, 800, 600);
+
+            // Screen Shake displacement
+            if (screenShake > 0) {
+                ctx.save();
+                let dx = (Math.random() - 0.5) * screenShake;
+                let dy = (Math.random() - 0.5) * screenShake;
+                ctx.translate(dx, dy);
+                screenShake *= 0.9;
+                if(screenShake < 0.4) screenShake = 0;
+            }
+
+            // Room Backgrounds
+            ctx.fillStyle = inVoidArena ? '#040409' : inMerchantRoom ? '#1e1424' : inOrbRoom ? '#0a1626' : '#14141e'; 
+            ctx.fillRect(0, 0, 800, 600);
+
+            // Tiled Grid lines
+            ctx.strokeStyle = inVoidArena ? 'rgba(0, 255, 255, 0.05)' : inMerchantRoom ? 'rgba(155, 89, 182, 0.05)' : inOrbRoom ? 'rgba(52, 152, 219, 0.05)' : 'rgba(255, 255, 255, 0.04)'; 
+            ctx.lineWidth = 1;
+            for(let i=40; i<800; i+=40) { ctx.beginPath(); ctx.moveTo(i, 60); ctx.lineTo(i, 560); ctx.stroke(); }
+            for(let j=80; j<560; j+=40) { ctx.beginPath(); ctx.moveTo(40, j); ctx.lineTo(760, j); ctx.stroke(); }
+
+            // Borders
+            ctx.strokeStyle = inVoidArena ? '#00ffff' : inOrbRoom ? '#00e5ff' : '#3a3a50'; 
+            ctx.lineWidth = 8; 
+            ctx.strokeRect(20, 60, 760, 500);
+
+            // Torches updating
+            torches.forEach(t => { t.update(); t.draw(); });
+
+            if (!inMerchantRoom && !inOrbRoom) {
+                // Main Level Portals & Doors
+                if (hasSecretDoor) {
+                    // Purple swirling secret portal
+                    ctx.save();
+                    let spiral = (Date.now() / 250);
+                    ctx.shadowBlur = 15; ctx.shadowColor = '#9b59b6';
+                    ctx.fillStyle = '#4a285a'; 
+                    ctx.beginPath(); ctx.arc(20, 300, 30, 0, Math.PI*2); ctx.fill();
+                    
+                    ctx.strokeStyle = '#9b59b6'; ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.arc(20, 300, 25 + Math.sin(spiral)*3, 0, Math.PI*2); ctx.stroke();
+                    ctx.restore();
+
+                    // Warp condition
+                    if (player.x <= 48 && player.y >= 265 && player.y <= 335) { 
+                        setupMerchantRoom(); 
+                        player.x = 730; player.y = 300; 
+                    }
+                }
+                
+                if (hasOrbDoor) {
+                    // Deep Blue swirling Gemini portal
+                    ctx.save();
+                    let spiral = (Date.now() / 250);
+                    ctx.shadowBlur = 15; ctx.shadowColor = '#3498db';
+                    ctx.fillStyle = '#0f2c42'; 
+                    ctx.beginPath(); ctx.arc(780, 300, 30, 0, Math.PI*2); ctx.fill();
+                    
+                    ctx.strokeStyle = '#3498db'; ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.arc(780, 300, 25 + Math.cos(spiral)*3, 0, Math.PI*2); ctx.stroke();
+                    ctx.restore();
+
+                    // Warp condition
+                    if (player.x >= 752 && player.y >= 265 && player.y <= 335) { 
+                        setupOrbRoom(); 
+                        player.x = 70; player.y = 300; 
+                    }
+                }
+                
+                if (exitDoorOpen) {
+                    // Green open exit door
+                    ctx.save();
+                    ctx.fillStyle = '#2ecc71'; 
+                    ctx.shadowBlur = 12; ctx.shadowColor = '#2ecc71';
+                    ctx.fillRect(360, 50, 80, 16); 
+                    
+                    // Exit arrow
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.moveTo(400, 48); ctx.lineTo(392, 55); ctx.lineTo(408, 55); ctx.fill();
+                    ctx.restore();
+
+                    if (player.y <= 70 && player.x >= 355 && player.x <= 445) { 
+                        exitDoorOpen = false; 
+                        proceedToNextRoom(); 
+                        player.y = 480; 
+                    }
+                }
+
+                // Floor 4 Cage & Greg Betrayal Boss Actions
+                if (currentFloor === 4) {
+                    cagePulse += 0.05;
+                    if (!gregRescued) {
+                        // Draw Cage
+                        ctx.fillStyle = '#1e1e2d'; ctx.fillRect(360, 80, 80, 70);
+                        
+                        // Iron bars
+                        ctx.strokeStyle = '#7f8c8d'; ctx.lineWidth = 3;
+                        for(let gx = 368; gx <= 432; gx += 10) { 
+                            ctx.beginPath(); ctx.moveTo(gx, 80); ctx.lineTo(gx, 150); ctx.stroke(); 
+                        }
+                        
+                        drawGregSprite(ctx, 400, 120);
+                        
+                        // HELP tag hovering
+                        ctx.fillStyle = '#fff'; ctx.font = '6px "Press Start 2P"'; 
+                        ctx.fillText("HELP!", 382, 72 + Math.sin(cagePulse)*2);
+                        
+                        // Lock condition
+                        if (hasBossKey && Math.hypot(player.x - 400, player.y - 120) < 55) {
+                            gregRescued = true; 
+                            malakorDefeated = true; 
+                            gregX = 400; gregY = 280;
+                            sfx.play('upgrade');
+                            damageTexts.push({ x: 400, y: 220, text: "CAGE UNLOCKED!", life: 50, color: '#2ecc71' });
+                        }
+                    } else {
+                        // Rescued Greg interactions
+                        if (!inVoidArena && gregHostileState < 3) {
+                            drawGregSprite(ctx, gregX, gregY);
+                            if (gregHostileState === 0) {
+                                bubblePulse += 0.05; 
+                                ctx.save(); 
+                                ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+                                let bubbleYOffset = gregY - 32 + Math.sin(bubblePulse) * 2;
+                                ctx.fillRect(gregX - 55, bubbleYOffset, 110, 16); 
+                                
+                                ctx.fillStyle = '#000'; ctx.font = '5px "Press Start 2P"';
+                                ctx.fillText("[E/ENTER] TALK GREG", gregX - 50, bubbleYOffset + 11); 
+                                ctx.restore();
+                            } else if (gregHostileState === 1) {
+                                // Form 1: Running away from player and throwing numbers
+                                gregShootTimer++; 
+                                let angleToPlayer = Math.atan2(player.y - gregY, player.x - gregX);
+                                
+                                // Run in opposite direction
+                                gregX -= Math.cos(angleToPlayer) * 1.6; 
+                                gregY -= Math.sin(angleToPlayer) * 1.6;
+                                gregX = Math.max(60, Math.min(740, gregX)); 
+                                gregY = Math.max(100, Math.min(520, gregY));
+
+                                if (gregShootTimer >= 18) { 
+                                    gregShootTimer = 0; 
+                                    sfx.play('shoot');
+                                    projectiles.push(new Projectile(gregX, gregY, Math.cos(angleToPlayer)*5.5, Math.sin(angleToPlayer)*5.5, 10, 'greg_number', angleToPlayer, false));
+                                }
+                                
+                                // Draw HP bar for Form 1
+                                ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(gregX - 20, gregY - 32, 40, 5);
+                                ctx.fillStyle = '#ff00ff'; ctx.fillRect(gregX - 20, gregY - 32, (gregHP/gregMaxHP)*40, 5);
+                            }
+                        }
+                    }
+                }
+
+                // God Form Greg in Void Arena
+                if (inVoidArena && gregHostileState === 2) {
+                    drawGregSprite(ctx, gregX, gregY);
+                    gregShootTimer++; 
+                    let angleToPlayer = Math.atan2(player.y - gregY, player.x - gregX);
+                    
+                    // Erratic orbit around center (400, 300)
+                    gregX = 400 + Math.sin(Date.now() / 900) * 220; 
+                    gregY = 240 + Math.cos(Date.now() / 1500) * 80;
+
+                    if (gregShootTimer >= 2) {
+                        gregShootTimer = 0; 
+                        sfx.play('shoot_fast');
+                        let spread = 0.40; 
+                        let dispersionAngle = angleToPlayer + (Math.random() - Math.random()) * spread;
+                        projectiles.push(new Projectile(gregX, gregY, Math.cos(dispersionAngle) * 6.5, Math.sin(dispersionAngle) * 6.5, 12, 'greg_number', dispersionAngle, false));
+                    }
+
+                    // Void Grid border visual
+                    ctx.strokeStyle = '#00ffff'; ctx.lineWidth = 2; ctx.strokeRect(30, 70, 740, 480);
+
+                    // Boss Health Bar HUD
+                    ctx.save(); 
+                    ctx.fillStyle = '#111'; ctx.fillRect(150, 75, 500, 16);
+                    ctx.fillStyle = '#00ffff'; ctx.fillRect(150, 75, (gregHP/gregMaxHP)*500, 16);
+                    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(150, 75, 500, 16);
+                    ctx.fillStyle = '#fff'; ctx.font = '7px "Press Start 2P"'; 
+                    ctx.fillText(`GOD-FORM GREG: ${Math.ceil(gregHP)}/1000 HP`, 160, 86); 
+                    ctx.restore();
+                }
+
+                // Entity Updates
+                enemies.forEach(e => { e.update(); e.draw(); });
+                minions = minions.filter(m => { 
+                    let alive = m.update(); 
+                    if(alive) m.draw(); 
+                    return alive; 
+                });
+
+                // Floor 0 Tutorial triggers
+                if (currentFloor === 0) {
+                    drawGregSprite(ctx, 212, 314);
+                    if (tutorialStep === 0 && (keys.w || keys.a || keys.s || keys.d)) {
+                        tutorialStep = 1; 
+                        document.getElementById('dialogue-text').innerText = gregDialogues[1]; 
+                        enemies.push(new Enemy(400, 250, 'dummy'));
+                    }
+                    if (tutorialStep === 2 && Math.hypot(player.x - 212, player.y - 314) < 45) {
+                        document.getElementById('dialogue-box').classList.add('hidden'); 
+                        currentFloor = 1; 
+                        generateEnemies();
+                    }
+                }
+            } else if (inMerchantRoom) {
+                // Merchant Room drawing
+                drawMerchantSprite(ctx, 400, 300);
+                
+                // Exit portal on right wall of shop
+                ctx.save();
+                ctx.fillStyle = '#3498db'; ctx.beginPath(); ctx.arc(770, 300, 24, 0, Math.PI*2); ctx.fill();
+                ctx.restore();
+
+                if (player.x >= 745 && player.y >= 260 && player.y <= 340) { 
+                    closeDialogue(); 
+                    inMerchantRoom = false; 
+                    player.x = 70; 
+                }
+                
+                if (Math.hypot(player.x - 400, player.y - 300) < 70 && !merchantTalking && merchantConvoStep === 0) {
+                    merchantTalking = true; 
+                    merchantConvoStep = 1; 
+                    document.getElementById('dialogue-box').classList.remove('hidden'); 
+                    document.getElementById('dialogue-text').innerText = merchantDialogues[0];
+                }
+            } else if (inOrbRoom) {
+                // Lore Orb Room drawing
+                orbPulse += 0.05; 
+                ctx.save(); 
+                ctx.strokeStyle = 'rgba(0, 229, 255, 0.4)'; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.arc(400, 200, 45 + Math.sin(orbPulse)*6, 0, Math.PI*2); ctx.stroke();
+                
+                ctx.fillStyle = '#00ffff'; ctx.shadowBlur = 18; ctx.shadowColor = '#00ffff'; 
+                ctx.beginPath(); ctx.arc(400, 200, 20 + Math.abs(Math.sin(orbPulse))*4, 0, Math.PI*2); ctx.fill(); 
+                ctx.restore();
+
+                // Exit portal on left wall
+                ctx.save();
+                ctx.fillStyle = '#2ecc71'; ctx.beginPath(); ctx.arc(30, 300, 24, 0, Math.PI*2); ctx.fill();
+                ctx.restore();
+
+                if (player.x <= 50 && player.y >= 260 && player.y <= 340) { 
+                    closeDialogue(); 
+                    inOrbRoom = false; 
+                    player.x = 730; 
+                }
+                if (Math.hypot(player.x - 400, player.y - 200) < 90 && !orbTalking) {
+                    openGeminiDialogue();
+                }
+            }
+
+            // Player mechanics and draw
+            player.update(); player.draw();
+            
+            // Chain lightning rendering
+            lightningChains = lightningChains.filter(c => { 
+                ctx.strokeStyle = '#00ffff'; ctx.lineWidth = 3; 
+                ctx.beginPath(); ctx.moveTo(c.x1, c.y1); ctx.lineTo(c.x2, c.y2); ctx.stroke(); 
+                c.life--; 
+                return c.life > 0; 
+            });
+            
+            // Lists updates
+            projectiles = projectiles.filter(p => { p.update(); p.draw(); return p.life > 0; });
+            items = items.filter(it => { let picked = it.update(); it.draw(); return !picked; });
+            
+            particles = particles.filter(pt => { 
+                pt.x += pt.vx; pt.y += pt.vy; pt.life--; 
+                ctx.fillStyle = pt.color; 
+                ctx.fillRect(pt.x, pt.y, pt.size, pt.size); 
+                return pt.life > 0; 
+            });
+            
+            damageTexts = damageTexts.filter(dt => { 
+                dt.y -= 0.6; dt.life--; 
+                ctx.fillStyle = dt.color || '#ff3e3e'; 
+                ctx.font = '8px "Press Start 2P"'; 
+                ctx.fillText(dt.text, dt.x - 12, dt.y); 
+                return dt.life > 0; 
+            });
+
+            // HUD Drawing (Top Banner)
+            ctx.fillStyle = '#08080c'; ctx.fillRect(0, 0, 800, 60);
+            ctx.fillStyle = '#fff'; ctx.font = '9px "Press Start 2P"'; ctx.fillText(`HP:`, 30, 36);
+            
+            // Health Bar
+            ctx.fillStyle = '#c0392b'; ctx.fillRect(66, 24, 150, 16);
+            ctx.fillStyle = '#2ecc71'; ctx.fillRect(66, 24, Math.max(0, (player.hp/player.maxHp)*150), 16);
+            
+            // Ceiled HP label to prevent display as 0 when still alive
+            ctx.fillStyle = '#fff'; ctx.font = '7px "Press Start 2P"'; ctx.textAlign = 'center'; 
+            ctx.fillText(`${Math.max(0, Math.ceil(player.hp))}/${player.maxHp}`, 140, 35); 
+            ctx.textAlign = 'left';
+
+            // Floor & Gold Info
+            ctx.fillStyle = '#fff'; ctx.font = '9px "Press Start 2P"';
+            let locName = inVoidArena ? "THE VOID EXTENSION" : currentFloor === 0 ? "TUTORIAL FLOOR" : currentFloor === 4 ? "BOSS LAIR" : `FLOOR: 0${currentFloor} - ROOM: 0${currentRoom}`;
+            ctx.fillText(locName, 245, 36);
+            
+            ctx.fillStyle = '#f1c40f'; 
+            ctx.fillText(`GOLD: $${player.coins}`, 565, 36);
+
+            // Barbarian sprint bar details
+            if (player.class === 'barbarian' && player.invulnTimer <= 0) {
+                ctx.fillStyle = '#fff'; ctx.font = '6px "Press Start 2P"'; ctx.fillText("SPRINT:", 30, 52);
+                ctx.fillStyle = '#333'; ctx.fillRect(90, 47, 80, 5);
+                ctx.fillStyle = '#f1c40f'; ctx.fillRect(90, 47, (player.sprintTicks/player.maxSprintNeeded)*80, 5);
+            }
+
+            if (screenShake > 0) ctx.restore(); // restore viewport translate if shaken
+
+            gameLoopId = requestAnimationFrame(update);
+        }
+    </script>
+</body>
+</html>
